@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(clinesting VERSION 1.03 LANGUAGES CXX)
+project(clinesting VERSION 1.04 LANGUAGES CXX)
 
 option(CLINESTING_STATIC_RUNTIME "Use the static MSVC runtime for a standalone executable" ON)
 if(MSVC AND CLINESTING_STATIC_RUNTIME)
@@ -55,6 +55,20 @@ add_executable(clinesting_cli demo/json_main.cpp)
 set_target_properties(clinesting_cli PROPERTIES OUTPUT_NAME clinesting)
 target_compile_definitions(clinesting_cli PRIVATE CLINESTING_VERSION="${PROJECT_VERSION}")
 target_link_libraries(clinesting_cli PRIVATE clinesting)
+
+# Standalone Linux runtime: statically link libstdc++/libgcc so the shipped
+# binary has no libstdc++.so.6 / libgcc_s.so.1 dependency.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_link_options(clinesting_cli PRIVATE -static-libstdc++ -static-libgcc)
+endif()
+
+# Ad-hoc codesign the CLI on macOS so both universal2 slices are signed; the
+# x86_64 slice is otherwise left unsigned and blocked by Gatekeeper on Intel.
+if(APPLE)
+  add_custom_command(TARGET clinesting_cli POST_BUILD
+    COMMAND codesign --force --sign - $<TARGET_FILE:clinesting_cli>
+    COMMENT "Ad-hoc codesign clinesting_cli")
+endif()
 
 option(CLINESTING_BUILD_TESTS "Build nesting regression tests" OFF)
 if(CLINESTING_BUILD_TESTS)
