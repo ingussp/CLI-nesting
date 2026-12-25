@@ -102,6 +102,7 @@ jobs:
           mkdir -p "artifacts/$PACKAGE_NAME/licenses"
           cp "$CLI_BINARY" "artifacts/$PACKAGE_NAME/"
           cp README.md JSON_INPUT.md "artifacts/$PACKAGE_NAME/"
+          cp LICENSE.txt "artifacts/$PACKAGE_NAME/"
           cp -R examples "artifacts/$PACKAGE_NAME/"
           cp third_party/nlohmann/LICENSE.MIT "artifacts/$PACKAGE_NAME/licenses/nlohmann-json.MIT"
           cp third_party/opencl/LICENSE "artifacts/$PACKAGE_NAME/licenses/OpenCL.txt"
