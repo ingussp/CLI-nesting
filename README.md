@@ -231,9 +231,9 @@ cmake --build --preset macos-universal-release --parallel 2
 ctest --preset macos-universal-release
 ```
 
-Tests execute the slice matching the current Mac. CI builds Universal 2 and
-runs the suite on both an Apple Silicon runner and an Intel runner, then checks
-that the CLI contains both slices. Inspect runtime libraries with
+Tests execute the native slice for the current Mac. CI builds Universal 2 on a
+single Apple Silicon runner, which cross-compiles the Intel x86_64 slice, and
+checks that the CLI contains both slices. Inspect runtime libraries with
 `otool -L build-macos-universal-release/clinesting`.
 
 For CPU-only use, leave `gpu` false (the default). GPU mode loads the system
@@ -255,7 +255,7 @@ toolchain:
    runs automatically.
    After the workflow is on the default branch, **Actions → Cross-platform
    builds and regression tests → Run workflow** also starts a manual build.
-2. Open the workflow run and wait for all five platform jobs to pass.
+2. Open the workflow run and wait for all four platform jobs to pass.
 3. Download the four artifacts: `clinesting-windows-x86_64`,
    `clinesting-linux-x86_64`, `clinesting-linux-aarch64`, and
    `clinesting-macos-universal2`.
@@ -265,8 +265,9 @@ toolchain:
    use the same command with the corresponding archive name. The tar archive
    preserves the Unix executable permission.
 
-The single macOS artifact is produced on Apple Silicon; the Intel job also
-builds and tests Universal 2. CI uses CPU regressions, with GPU checks running
+The single macOS artifact is produced on Apple Silicon, which cross-compiles
+the Intel x86_64 slice into the Universal 2 binary. CI uses CPU regressions,
+with GPU checks running
 only when an eligible GPU is present. Artifacts are build outputs, not automatic
 GitHub Releases, and the workflow does not sign/notarize macOS distributions.
 
