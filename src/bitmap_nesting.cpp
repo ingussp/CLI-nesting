@@ -27,6 +27,7 @@
 #include <deque>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -814,6 +815,7 @@ std::vector<Point> clearanceContacts(const Polygon& nfp,const Config& config) {
 
 #include "interlocking_pattern.hpp"
 #include "group_pattern_search.hpp"
+#include "hole_pattern.hpp"
 #include "concave_pocket_repair.hpp"
 
 // Begin with disjoint cells; continuous group trials also fit their contours.
@@ -953,8 +955,8 @@ PlacementResult placePartsBitmapOnSingleSheet(const Polygon& sheet,
   std::vector<Polygon> placedAbsolute;
   std::vector<Bounds> placedBounds;
   // Absolute contours remain stable even when the placed-part vector grows.
-  struct HolePocket { Polygon contour; Bounds bounds; };
   std::vector<HolePocket> holePockets;
+  std::unordered_map<std::string,HolePatternSearch> holePatterns;
   std::unordered_map<std::string,size_t> exhaustedPockets;
   std::vector<Placement> placements;
   SpatialIndex neighbours(std::max(config.bitmapResolutionMm,
@@ -1323,7 +1325,32 @@ PlacementResult placePartsBitmapOnSingleSheet(const Polygon& sheet,
       maxHeight = std::max(maxHeight, m->heightPx);
     }
     bool fromPattern=false;
-    if (config.bitmapPatternTrial && exhaustedPockets[searchIdentity]<holePockets.size()) {
+    if(config.bitmapPatternTrial && !holePockets.empty() && repetitions[searchIdentity]>=2) {
+      PhaseTimer timer{localStats.phases.searchMs};
+      auto& search=holePatterns[searchIdentity];
+      while(search.pocket<holePockets.size() && !fromPattern) {
+        deadline.check();
+        const auto& hole=holePockets[search.pocket];
+        if(hole.source) {
+          auto [it,inserted]=search.plans.try_emplace(hole.source);
+          if(inserted) it->second=makeHolePattern(hole,rotationMasks,repetitions[searchIdentity],
+                                                  sheetBounds,config,deadline);
+          const auto& plan=it->second;
+          while(search.slot<plan.size()) {
+            Candidate c=plan[search.slot++];
+            c.x+=hole.originX;c.y+=hole.originY;c.pocket=&hole.contour;
+            // Revalidate against live occupancy. A different part may have
+            // entered this hole in between copies. Avoid a one-item GPU batch.
+            if(evaluateBatch(std::span<const Candidate>(&c,1),true,{},false,false)) {
+              fromPattern=true;++localStats.holePlacements;break;
+            }
+          }
+          if(fromPattern) break;
+        }
+        ++search.pocket;search.slot=0;
+      }
+    }
+    if (!fromPattern && config.bitmapPatternTrial && exhaustedPockets[searchIdentity]<holePockets.size()) {
       PhaseTimer timer{localStats.phases.searchMs};
       // Try existing cavities before consuming more sheet area. Bounds only
       // propose origins; exact containment and normal clearance checks decide.
@@ -1787,8 +1814,11 @@ PlacementResult placePartsBitmapOnSingleSheet(const Polygon& sheet,
     neighbours.insert(placedBounds.back(), placedAbsolute.size());
     placedAbsolute.push_back(placedPolygon);
     if(config.bitmapPatternTrial)
-      for(const auto& hole:placedPolygon.children)
-        holePockets.push_back({hole,getPolygonBounds(hole.points)});
+      for(size_t i=0;i<placedPolygon.children.size();++i) {
+        const auto& hole=placedPolygon.children[i];
+        holePockets.push_back({hole,getPolygonBounds(hole.points),
+            &acceptedMask->rotatedPart.children[i],acceptedX,acceptedY});
+      }
     out.area += polygonMaterialArea(placedPolygon);
     ++placedCount;
     localStats.acceptedPlacements++;
