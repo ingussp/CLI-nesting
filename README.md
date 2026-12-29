@@ -449,6 +449,15 @@ Without `mode`, a positive time budget selects continuous search; otherwise the
 default is first. `continuous: true` also selects continuous when mode is absent;
 when both are supplied, they must agree.
 
+In both modes the initial layout tries to fill holes in already placed parts
+before spending more sheet area on repeated inserts. It tests rectangular and
+radial groups of two to eight identical inserts, trying larger groups first
+and sampling up to four permitted orientations. It reuses the plan for copies
+of the same rotated parent on that sheet. Each proposed slot is checked again
+against the current layout. The single-insert search remains available for
+other shapes and leftover space. This heuristic does not guarantee maximum
+capacity. It needs no additional JSON settings.
+
 Before starting continuous mode, back up old results and keep the input, latest
 snapshot and cancel marker outside `results/`. A lock prevents simultaneous
 sessions from clearing the same directory. A numbered JSON is published after

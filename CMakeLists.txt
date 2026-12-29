@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(clinesting VERSION 1.04 LANGUAGES CXX)
+project(clinesting VERSION 1.05 LANGUAGES CXX)
 
 option(CLINESTING_STATIC_RUNTIME "Use the static MSVC runtime for a standalone executable" ON)
 if(MSVC AND CLINESTING_STATIC_RUNTIME)
@@ -52,7 +52,9 @@ add_executable(clinesting_demo demo/main.cpp)
 target_link_libraries(clinesting_demo PRIVATE clinesting)
 
 add_executable(clinesting_cli demo/json_main.cpp)
-set_target_properties(clinesting_cli PROPERTIES OUTPUT_NAME clinesting)
+# Keep the Windows executable's import-library path distinct from the static
+# library input, so MSBuild relinks the CLI when the engine changes.
+set_target_properties(clinesting_cli PROPERTIES OUTPUT_NAME clinesting ARCHIVE_OUTPUT_NAME clinesting_cli)
 target_compile_definitions(clinesting_cli PRIVATE CLINESTING_VERSION="${PROJECT_VERSION}")
 target_link_libraries(clinesting_cli PRIVATE clinesting)
 
